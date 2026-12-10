@@ -9,6 +9,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<script>try{var t=JSON.parse(localStorage.getItem("tema")||"\"auto\"");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#f4f5f7;--surface:#fff;--ink:#1b2433;--mute:#5d6778;--line:#d9dde4;--accent:#2b5a8a;--accent-ink:#fff;--done:#3a7a56;--soft:#e8eef5;
@@ -18,7 +19,11 @@ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:en
 *{box-sizing:border-box}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:720px;margin:0 auto;padding:28px 18px 56px}
+main{max-width:720px;margin:0 auto;padding:8px 18px 56px}
+.topbar{max-width:720px;margin:0 auto;padding:14px 18px 0;text-align:right}
+.topbar .btn{padding:6px 12px;font-size:.85rem}
+:root[data-theme="dark"]{color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark}}
 h1,h2,h3{font-family:Georgia,"Times New Roman",serif;line-height:1.2;margin:0}
 h1{font-size:2rem}
 .lead{color:var(--mute);margin:8px 0 26px;max-width:52ch}
@@ -73,6 +78,7 @@ input[type=date],select{font:inherit;color:var(--ink);background:var(--bg);borde
 </style>
 </head>
 <body>
+<div class="topbar"><button id="tema" class="btn alt" type="button"></button></div>
 <main id="app"></main>
 <script>
 /* ===== COMO ADICIONAR UM NOVO ROTEIRO =====
@@ -80,7 +86,7 @@ input[type=date],select{font:inherit;color:var(--ink);background:var(--bg);borde
    groups (abas: [nome, dia inicial, dia final]), guide (diretrizes) e
    days (cada dia: [leitura, tema, devocional]). A página inicial e as abas se atualizam sozinhas. */
 const PLANS=[{
-id:"novos-convertidos",title:"Novos Convertidos",author:"Garrett Kell",
+id:"novos-convertidos",title:"Plano de Leitura para Novos Convertidos",author:"Garrett Kell",
 desc:"30 dias, uma leitura diária de trechos selecionados que dão um quadro geral da história da Bíblia.",
 credit:"Plano © 2013 Garrett Kell, disponibilizado por VoltemosAoEvangelho.com. Devocionais escritos para este site, em perspectiva reformada.",
 questions:["O que este texto mostra sobre quem Deus é?","O que ele revela sobre nós, seres humanos?","Como ele aponta para Jesus e para o evangelho?","Que verdade você pode lembrar e praticar hoje?","Ficou alguma dúvida? Anote para conversar com alguém da sua igreja."],
@@ -118,7 +124,7 @@ days:[
 ["1 João 3–5","Amai-vos uns aos outros","Amamos porque ele nos amou primeiro. O amor ao irmão é evidência de que fomos gerados por Deus, não o meio de merecê-lo. Peça que o Espírito faça crescer esse amor na igreja."],
 ["Apocalipse 19–22","A Promessa da Eternidade","A Escritura termina com a vitória do Cordeiro e com Deus habitando com seu povo. A salvação que ele começou será consumada. Conclua esta jornada adorando e permaneça na Palavra, na oração e na igreja."]
 ]},{
-id:"diario-discipulado",title:"Diário de Discipulado",author:"Mark Bogart e Peter Mayberry",
+id:"diario-discipulado",title:"Plano de Leitura Bíblica Diário de Discipulado",author:"Mark Bogart e Peter Mayberry",
 desc:"A Bíblia toda em um ano: duas leituras por dia, em sequência intercalada, com dias de pausa para reflexão.",
 credit:"Plano © 2001, 2004 Mark Bogart e Peter Mayberry, disponibilizado por VoltemosAoEvangelho.com.",
 dayLabel:n=>"Dia "+((n-1)%28+1),
@@ -275,6 +281,12 @@ function plan(){
   $(".reset").onclick=()=>{if($(".reset").dataset.ok){setDone(p.id,[]);plan()}else{$(".reset").dataset.ok=1;$(".reset").textContent="Toque de novo para confirmar"}};
   if(view.focus){const el=$('.day[data-day="'+view.focus+'"]');view.focus=null;if(el){el.classList.add("focus");el.scrollIntoView({block:"center"})}}
 }
+const TEMAS=[["auto","Automático"],["light","Claro"],["dark","Escuro"]];
+function applyTema(){const t=rd("tema","auto"),x=TEMAS.find(y=>y[0]===t)||TEMAS[0],r=document.documentElement;
+  if(x[0]==="auto")r.removeAttribute("data-theme");else r.setAttribute("data-theme",x[0]);
+  const b=$("#tema");b.textContent="Tema: "+x[1];b.setAttribute("aria-label","Alterar tema. Atual: "+x[1])}
+$("#tema").onclick=()=>{const t=rd("tema","auto"),i=TEMAS.findIndex(y=>y[0]===t);wr("tema",TEMAS[(i+1)%3][0]);applyTema()};
+applyTema();
 try{if("serviceWorker" in navigator&&/^https?:/.test(location.protocol))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}catch(e){}
 home();
 </script>
