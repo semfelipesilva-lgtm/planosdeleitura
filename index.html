@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Planos de Leitura Bíblica</title>
-<meta name="claude:search" content="Site de planos de leitura bíblica em português. A página inicial lista os roteiros disponíveis; cada roteiro abre em abas, com checklist diário, progresso e um devocional curto para cada leitura. O primeiro plano é o de 30 dias para novos convertidos. Parecido com um app de devocional ou leitura da Bíblia.">
+<meta name="claude:search" content="Site de planos de leitura bíblica em português. A página inicial lista os roteiros disponíveis; cada roteiro abre em abas, com checklist diário, progresso e um devocional curto para cada leitura. O primeiro plano é o de 30 dias para novos convertidos. Parecido com um app de devocional ou leitura da Bíblia. Há dois planos, um de 30 dias e outro anual, com links para o texto bíblico, data de início, backup do progresso e opção de instalar no celular.">
+<meta name="theme-color" content="#2b5a8a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#f4f5f7;--surface:#fff;--ink:#1b2433;--mute:#5d6778;--line:#d9dde4;--accent:#2b5a8a;--accent-ink:#fff;--done:#3a7a56;--soft:#e8eef5;
@@ -49,6 +54,20 @@ button{font:inherit;color:inherit;cursor:pointer}
 .notes li{margin-bottom:4px}
 .notes textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical}
 .guide li{margin-bottom:12px}
+a{color:var(--accent)}
+.btn{display:inline-block;background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer}
+.btn.alt{background:none;color:var(--accent);border:1px solid var(--line)}
+.btn[hidden]{display:none}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;margin:16px 0}
+.panel p{margin:0 0 8px}
+input[type=date],select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-width:100%}
+.day.today{border-color:var(--accent)}
+.day.focus{box-shadow:0 0 0 3px var(--accent)}
+.badge{font-style:normal;font-size:.7rem;background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:1px 7px;margin-left:6px;vertical-align:middle}
+.bk{margin-top:28px}
+.bk summary{cursor:pointer;color:var(--accent);font-weight:600}
+.bk textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .reset{margin-top:22px;background:none;border:1px solid var(--line);border-radius:8px;padding:8px 12px;color:var(--mute)}
 .foot{margin-top:32px;font-size:.8rem;color:var(--mute)}
 </style>
@@ -110,56 +129,153 @@ days:[["Gênesis 1–2 · Salmo 1","",""],["Gênesis 3–5 · Salmo 2","",""],["
 }];
 
 const $=s=>document.querySelector(s);
-const key=id=>"plano:"+id;
-function load(id){try{return JSON.parse(localStorage.getItem(key(id))||"[]")}catch(e){return[]}}
-function save(id,a){try{localStorage.setItem(key(id),JSON.stringify(a))}catch(e){}}
-const dl=(p,n)=>p.dayLabel?p.dayLabel(n):"Dia "+n;
 const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-function loadN(id){try{return JSON.parse(localStorage.getItem("notas:"+id)||"{}")}catch(e){return{}}}
-function saveN(id,o){try{localStorage.setItem("notas:"+id,JSON.stringify(o))}catch(e){}}
-let view={plan:null,tab:0};
+const dl=(p,n)=>p.dayLabel?p.dayLabel(n):"Dia "+n;
+function rd(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function wr(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
+const getDone=id=>rd("plano:"+id,[]),setDone=(id,a)=>wr("plano:"+id,a);
+const getNotes=id=>rd("notas:"+id,{}),setNotes=(id,o)=>wr("notas:"+id,o);
+const getStart=id=>rd("inicio:"+id,"");
+const VERS=[["ARC","Almeida Revista e Corrigida"],["NVI-PT","Nova Versão Internacional"],["NVT","Nova Versão Transformadora"],["NTLH","Nova Tradução na Linguagem de Hoje"]];
+const getVer=()=>{const v=rd("traducao","ARC");return VERS.some(x=>x[0]===v)?v:"ARC"};
+const fmtDate=s=>s.split("-").reverse().join("/");
+const tabOf=(p,n)=>{const i=p.groups.findIndex(g=>n>=g[1]&&n<=g[2]);return i<0?0:i};
+const dlong=(p,n)=>p.dayLabel?p.groups[tabOf(p,n)][0]+", "+dl(p,n):dl(p,n);
+function nextDay(p){const d=getDone(p.id);for(let n=1;n<=p.days.length;n++)if(!d.includes(n))return n;return null}
+function startUTC(s){if(!/^\d{4}-\d\d-\d\d$/.test(s))return null;const a=s.split("-").map(Number);return Date.UTC(a[0],a[1]-1,a[2])}
+function todayN(p){const s=startUTC(getStart(p.id));if(s===null)return null;const t=new Date();return Math.floor((Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())-s)/864e5)+1}
+
+/* Converte uma referência (ex.: "Gênesis 12; 28.10-15") em busca do BibleGateway; devolve null se não reconhecer. */
+function toQuery(s){
+  if(s==="2 e 3 João")return "2 João; 3 João";
+  let book="";const out=[];
+  for(const g of s.split(/;\s*/)){
+    const m=g.trim().match(/^(?:(\d )?([A-Za-zÀ-ÿ]+))?\s*(\d[\d.–-]*)?$/);
+    if(!m||(!m[2]&&!m[3]))return null;
+    if(m[2])book=(m[1]||"")+(m[2]==="Salmo"?"Salmos":m[2]);
+    if(!book)return null;
+    out.push(book+(m[3]?" "+m[3].replace(/–/g,"-").replace(/\./g,":"):""));
+  }
+  return out.join("; ");
+}
+function refHtml(d){
+  if(d[0]==="Reflexão")return d[0];
+  return d[0].split(" · ").map(c=>{const q=toQuery(c);
+    return q?`<a href="https://www.biblegateway.com/passage/?search=${encodeURIComponent(q)}&amp;version=${encodeURIComponent(getVer())}" target="_blank" rel="noopener">${c}</a>`:c}).join(" · ");
+}
+
+/* Backup: exporta e importa progresso, anotações, datas de início e tradução. */
+function backupObj(){const o={app:"planos-de-leitura",versao:1,dados:{}};
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);
+    if(/^(plano|notas|inicio):/.test(k)||k==="traducao")o.dados[k]=JSON.parse(localStorage.getItem(k))}}catch(e){}
+  return o}
+function importObj(o){
+  if(!o||o.app!=="planos-de-leitura"||typeof o.dados!=="object")throw new Error("formato");
+  let n=0;
+  for(const k of Object.keys(o.dados)){
+    const v=o.dados[k];
+    if(k==="traducao"){if(typeof v==="string"){wr(k,v);n++}continue}
+    if(!/^(plano|notas|inicio):[\w-]+$/.test(k))continue;
+    if(k.startsWith("plano:")&&Array.isArray(v)){
+      const s=new Set(rd(k,[]).concat(v.filter(Number.isInteger)));wr(k,Array.from(s).sort((a,b)=>a-b));n++}
+    else if(k.startsWith("notas:")&&v&&typeof v==="object"){
+      const cur=rd(k,{});for(const d of Object.keys(v))if(typeof v[d]==="string"&&v[d].trim())cur[d]=v[d];wr(k,cur);n++}
+    else if(k.startsWith("inicio:")&&typeof v==="string"){wr(k,v);n++}
+  }
+  return n}
+
+let view={plan:null,tab:0,focus:null};
+let dip=null;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();dip=e;const b=$("#inst");if(b)b.hidden=false});
+
+function openPlan(id){
+  const p=PLANS.find(x=>x.id===id),nx=nextDay(p);
+  view={plan:id,tab:nx?tabOf(p,nx):0,focus:nx};
+  plan();window.scrollTo(0,0);
+}
 
 function home(){
-  const cards=PLANS.map(p=>{const n=load(p.id).length,t=p.days.length;
+  const cards=PLANS.map(p=>{const dn=getDone(p.id).length,t=p.days.length,nx=nextDay(p);
+    const nxt=nx?`Próxima leitura: ${dlong(p,nx)} · ${p.days[nx-1][0]}`:"Plano concluído!";
     return `<button class="card" data-open="${p.id}"><h2>${p.title}</h2><p>${p.desc}</p>
-    <div class="bar"><i style="width:${n/t*100}%"></i></div><div class="meta" style="margin-top:6px">${n} de ${t} dias concluídos · ${p.author}</div></button>`}).join("");
+    <div class="bar"><i style="width:${dn/t*100}%"></i></div>
+    <div class="meta" style="margin-top:6px">${dn} de ${t} dias concluídos · ${p.author}</div>
+    <div class="meta" style="margin-top:4px">${nxt}</div></button>`}).join("");
   $("#app").innerHTML=`<h1>Planos de Leitura Bíblica</h1><p class="lead">Escolha um roteiro, marque as leituras que já fez e leia um devocional curto a cada dia.</p>
-  <div class="grid">${cards}<div class="card soon"><h2>Novos roteiros em breve</h2><p style="margin:6px 0 0">Outros planos de leitura serão adicionados aqui.</p></div></div>`;
-  document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{view={plan:b.dataset.open,tab:0};plan();window.scrollTo(0,0)});
+  <div class="grid">${cards}<div class="card soon"><h2>Novos roteiros em breve</h2><p style="margin:6px 0 0">Outros planos de leitura serão adicionados aqui.</p></div></div>
+  <div class="panel"><label>Tradução dos links de leitura: <select id="ver">${VERS.map(v=>`<option value="${v[0]}"${v[0]===getVer()?" selected":""}>${v[1]} (${v[0]})</option>`).join("")}</select></label>
+  <p class="meta" style="margin:8px 0 0">Ao tocar em uma leitura, o texto abre no BibleGateway.</p></div>
+  <button id="inst" class="btn" ${dip?"":"hidden"}>Instalar no celular</button>
+  <p class="meta">No iPhone: toque em Compartilhar e depois em “Adicionar à Tela de Início”.</p>
+  <details class="bk"><summary>Backup do progresso</summary>
+  <p class="meta">Seu progresso fica salvo só neste navegador. Baixe um backup para guardar ou levar a outro aparelho. Ao importar, as marcações são somadas às que já existem e as anotações do arquivo substituem as do mesmo dia.</p>
+  <div class="btns"><button class="btn" id="bdl">Baixar backup</button><button class="btn alt" id="bcp">Copiar backup</button><label class="btn alt">Importar arquivo<input type="file" id="bf" accept=".json,application/json" hidden></label></div>
+  <textarea id="bt" rows="4" aria-label="Texto do backup" placeholder="Ou cole aqui um backup e toque em Importar texto"></textarea>
+  <div class="btns"><button class="btn alt" id="bim">Importar texto</button></div>
+  <div id="bs" class="meta" role="status"></div></details>`;
+  document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openPlan(b.dataset.open));
+  $("#ver").onchange=e=>{wr("traducao",e.target.value)};
+  $("#inst").onclick=()=>{if(dip){dip.prompt();dip=null;$("#inst").hidden=true}};
+  const st=m=>{const e=$("#bs");if(e)e.textContent=m};
+  const doImport=txt=>{let n;try{n=importObj(JSON.parse(txt))}catch(e){st("Não consegui ler este backup. Confira se é um arquivo gerado por este site.");return}
+    home();$(".bk").open=true;$("#bs").textContent="Backup importado ("+n+" itens).";};
+  $("#bdl").onclick=()=>{const txt=JSON.stringify(backupObj(),null,1);
+    try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"application/json"}));
+      a.download="backup-planos-de-leitura.json";document.body.appendChild(a);a.click();a.remove();st("Backup baixado.")}
+    catch(e){$("#bt").value=txt;st("Não foi possível baixar. O backup está na caixa abaixo: copie e guarde o texto.")}};
+  $("#bcp").onclick=()=>{const txt=JSON.stringify(backupObj());$("#bt").value=txt;
+    (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>st("Backup copiado."),()=>{const b=$("#bt");if(b)b.select();st("Copie o texto da caixa abaixo.")})};
+  $("#bf").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>doImport(r.result);r.readAsText(f)};
+  $("#bim").onclick=()=>doImport($("#bt").value);
 }
 
 function plan(){
-  const p=PLANS.find(x=>x.id===view.plan),done=load(p.id),t=p.days.length;
+  const p=PLANS.find(x=>x.id===view.plan),done=getDone(p.id),t=p.days.length;
+  const tn=todayN(p),nx=nextDay(p),notes=getNotes(p.id),sv=getStart(p.id);
   const names=p.groups.map(g=>g[0]).concat("Diretrizes");
   const tabs=names.map((n,i)=>`<button class="tab" role="tab" aria-selected="${i===view.tab}" data-tab="${i}">${n}</button>`).join("");
   let body;
   if(view.tab>=p.groups.length){
     body=`<ol class="guide">${p.guide.map(g=>`<li>${g}</li>`).join("")}</ol>`;
   }else{
-    const [,a,b]=p.groups[view.tab];
-    const notes=loadN(p.id);
+    const a=p.groups[view.tab][1],b=p.groups[view.tab][2];
     body=p.days.slice(a-1,b).map((d,i)=>{const n=a+i,ok=done.includes(n),nt=notes[n]||"";
-      return `<div class="day${ok?" done":""}" data-day="${n}"><div class="row"><input type="checkbox" aria-label="Marcar ${dl(p,n)} como lido" ${ok?"checked":""}>
-      <div class="tg"><b>${dl(p,n)}: ${d[0]}</b>${d[1]?`<span>${d[1]}</span>`:""}</div></div>
+      return `<div class="day${ok?" done":""}${n===tn?" today":""}" data-day="${n}"><div class="row"><input type="checkbox" aria-label="Marcar ${dl(p,n)} como lido" ${ok?"checked":""}>
+      <div class="tg"><b>${dl(p,n)}: ${refHtml(d)}${n===tn?' <em class="badge">hoje</em>':""}</b>${d[1]?`<span>${d[1]}</span>`:""}</div></div>
       ${d[2]?`<div class="devo"><p>${d[2]}</p></div>`:""}
       <details class="notes"${nt?" open":""}><summary>Minhas anotações</summary><ul>${(d[3]||p.questions).map(q=>`<li>${q}</li>`).join("")}</ul>
       <textarea rows="5" aria-label="Anotações: ${dl(p,n)}" placeholder="Escreva aqui o que você observou na leitura de hoje.">${esc(nt)}</textarea></details></div>`}).join("");
   }
+  let info="";
+  if(tn!==null){
+    if(tn<1)info=`<p>Seu plano começa em ${fmtDate(sv)}.</p>`;
+    else if(tn>t)info=`<p>Pelo calendário, este plano já terminou. Continue de onde parou, no seu ritmo.</p>`;
+    else{const late=Array.from({length:tn-1},(_,i)=>i+1).filter(x=>!done.includes(x)).length;
+      info=`<p><b>Hoje: ${dlong(p,tn)}</b><br>${refHtml(p.days[tn-1])}</p><p class="meta">${late?`Você tem ${late} ${late===1?"dia":"dias"} para recuperar, sem pressa.`:"Você está em dia."}</p><button class="btn" id="hoje">Ir para hoje</button>`}
+  }
   $("#app").innerHTML=`<button class="back">← Todos os planos</button>
   <div class="head"><h1>${p.title}</h1><p>${p.desc}</p><div class="bar"><i style="width:${done.length/t*100}%"></i></div>
   <div class="meta" style="margin-top:6px">${done.length} de ${t} dias concluídos</div></div>
+  <div class="panel"><label>Comecei este plano em <input type="date" id="sd" value="${sv}"></label>${sv?' <button class="btn alt" id="sdx">Limpar</button>':""}${info?`<div style="margin-top:10px">${info}</div>`:""}</div>
+  ${nx?`<button class="btn" id="cont">Continuar de onde parei: ${dlong(p,nx)}</button>`:`<p class="meta">Você concluiu todos os dias deste plano.</p>`}
   <div class="tabs" role="tablist">${tabs}</div><div role="tabpanel">${body}</div>
   <button class="reset">Limpar progresso</button><div class="foot">${p.credit}</div>`;
-  $(".back").onclick=()=>{view.plan=null;home()};
+  $(".back").onclick=()=>{view.plan=null;home();window.scrollTo(0,0)};
   document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{view.tab=+b.dataset.tab;plan()});
+  $("#sd").onchange=e=>{wr("inicio:"+p.id,e.target.value);plan()};
+  if($("#sdx"))$("#sdx").onclick=()=>{try{localStorage.removeItem("inicio:"+p.id)}catch(e){}plan()};
+  if($("#cont"))$("#cont").onclick=()=>{view.tab=tabOf(p,nx);view.focus=nx;plan()};
+  if($("#hoje"))$("#hoje").onclick=()=>{view.tab=tabOf(p,tn);view.focus=tn;plan()};
   document.querySelectorAll(".day").forEach(el=>{
     const n=+el.dataset.day;
-    el.querySelector("textarea").oninput=e=>{const o=loadN(p.id);o[n]=e.target.value;saveN(p.id,o)};
-    el.querySelector("input").onchange=e=>{let a=load(p.id).filter(x=>x!==n);if(e.target.checked)a.push(n);save(p.id,a);
+    el.querySelector("textarea").oninput=e=>{const o=getNotes(p.id);o[n]=e.target.value;setNotes(p.id,o)};
+    el.querySelector("input").onchange=e=>{let a=getDone(p.id).filter(x=>x!==n);if(e.target.checked)a.push(n);setDone(p.id,a);
       const y=window.scrollY;plan();window.scrollTo(0,y)};
   });
-  $(".reset").onclick=()=>{if($(".reset").dataset.ok){save(p.id,[]);plan()}else{$(".reset").dataset.ok=1;$(".reset").textContent="Toque de novo para confirmar"}};
+  $(".reset").onclick=()=>{if($(".reset").dataset.ok){setDone(p.id,[]);plan()}else{$(".reset").dataset.ok=1;$(".reset").textContent="Toque de novo para confirmar"}};
+  if(view.focus){const el=$('.day[data-day="'+view.focus+'"]');view.focus=null;if(el){el.classList.add("focus");el.scrollIntoView({block:"center"})}}
 }
+try{if("serviceWorker" in navigator&&/^https?:/.test(location.protocol))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}catch(e){}
 home();
 </script>
 </body>
